@@ -88,6 +88,95 @@ func TestChatCreateSendsBearerJSONAndDecodesResponse(t *testing.T) {
 	}
 }
 
+func TestStrongRequestTypesSerializeCustomerMetadata(t *testing.T) {
+	tests := []struct {
+		name  string
+		value any
+	}{
+		{name: "chat", value: ChatRequest{Model: "m", Metadata: customerMetadata()}},
+		{name: "embeddings", value: EmbeddingsRequest{Model: "m", Input: "x", Metadata: customerMetadata()}},
+		{name: "image", value: ImageGenerationRequest{Model: "m", Prompt: "x", Metadata: customerMetadata()}},
+		{
+			name: "gemini",
+			value: GeminiGenerateContentRequest{
+				Contents: []GeminiImageContent{},
+				Metadata: customerMetadata(),
+			},
+		},
+		{
+			name: "speech",
+			value: AudioSpeechRequest{
+				Model: "m", Input: "x", Voice: "voice", Metadata: customerMetadata(),
+			},
+		},
+		{
+			name: "transcription",
+			value: AudioTranscriptionRequest{
+				Model: "m", FileURL: "https://example.test/a.mp3", Metadata: customerMetadata(),
+			},
+		},
+		{name: "generation", value: GenerationRequest{Model: "m", Prompt: "x", Metadata: customerMetadata()}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			body, err := json.Marshal(test.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded map[string]any
+			if err := json.Unmarshal(body, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			metadata, ok := decoded["metadata"].(map[string]any)
+			if !ok {
+				t.Fatalf("metadata = %#v", decoded["metadata"])
+			}
+			if metadata["customer_user"] != "customer-user" || metadata["customer_team"] != "customer-team" {
+				t.Fatalf("metadata = %#v", metadata)
+			}
+		})
+	}
+}
+
+func TestChatCreateSendsCustomerAttributionHeaders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-Customer-User"); got != "customer-user" {
+			t.Fatalf("customer user header = %q", got)
+		}
+		if got := r.Header.Get("X-Customer-Team"); got != "customer-team" {
+			t.Fatalf("customer team header = %q", got)
+		}
+		writeJSON(t, w, ChatResponse{
+			ID:      "chatcmpl_headers",
+			Model:   "m",
+			Choices: []ChatChoice{},
+		})
+	}))
+	defer server.Close()
+
+	client := New(
+		WithBaseURL(server.URL),
+		WithRetryConfig(RetryConfig{MaxRetries: 0}),
+	)
+	_, err := client.Chat.Create(
+		context.Background(),
+		ChatRequest{Model: "m"},
+		WithHeader("X-Customer-User", "customer-user"),
+		WithHeader("X-Customer-Team", "customer-team"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func customerMetadata() map[string]any {
+	return map[string]any{
+		"customer_user": "customer-user",
+		"customer_team": "customer-team",
+	}
+}
+
 func TestChatCreateDecodesBodyAfterHeadersFlush(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

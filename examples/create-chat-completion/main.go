@@ -62,6 +62,10 @@ func requestBody() globalrouter.ChatRequest {
 			Content: "用三句话介绍 GlobalRouter。",
 		}},
 		Stream: false,
+		Metadata: map[string]any{
+			"customer_user": "张三",
+			"customer_team": "供应链团队",
+		},
 	}
 }
 
