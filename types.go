@@ -39,6 +39,7 @@ type ChatRequest struct {
 	ResponseFormat map[string]any   `json:"response_format,omitempty"`
 	Stop           any              `json:"stop,omitempty"`
 	User           string           `json:"user,omitempty"`
+	Metadata       map[string]any   `json:"metadata,omitempty"`
 	Router         map[string]any   `json:"_router,omitempty"`
 }
 
@@ -112,11 +113,12 @@ type Model struct {
 }
 
 type EmbeddingsRequest struct {
-	Model          string `json:"model"`
-	Input          any    `json:"input"`
-	EncodingFormat string `json:"encoding_format,omitempty"`
-	Dimensions     *int   `json:"dimensions,omitempty"`
-	User           string `json:"user,omitempty"`
+	Model          string         `json:"model"`
+	Input          any            `json:"input"`
+	EncodingFormat string         `json:"encoding_format,omitempty"`
+	Dimensions     *int           `json:"dimensions,omitempty"`
+	User           string         `json:"user,omitempty"`
+	Metadata       map[string]any `json:"metadata,omitempty"`
 }
 
 type SuperResolutionRequest struct {
@@ -128,23 +130,33 @@ type ProviderSelection struct {
 	Options    map[string]map[string]any `json:"options,omitempty"`
 }
 
+type ImageInference struct {
+	Model   string `json:"model,omitempty"`
+	Quality string `json:"quality,omitempty"`
+	Size    string `json:"size,omitempty"`
+}
+
 type ImageGenerationRequest struct {
 	Model             string                  `json:"model"`
 	Prompt            string                  `json:"prompt"`
 	AspectRatio       string                  `json:"aspect_ratio,omitempty"`
 	Background        string                  `json:"background,omitempty"`
+	Inference         *ImageInference         `json:"inference,omitempty"`
 	InputReferences   []ImageTaskReference    `json:"input_references,omitempty"`
 	N                 *int                    `json:"n,omitempty"`
 	OutputCompression *int                    `json:"output_compression,omitempty"`
 	OutputFormat      string                  `json:"output_format,omitempty"`
 	Provider          *ProviderSelection      `json:"provider,omitempty"`
 	Quality           string                  `json:"quality,omitempty"`
+	Ratio             string                  `json:"ratio,omitempty"`
 	Resolution        string                  `json:"resolution,omitempty"`
+	ResponseFormat    string                  `json:"response_format,omitempty"`
 	Seed              *int                    `json:"seed,omitempty"`
 	Size              string                  `json:"size,omitempty"`
 	Stream            *bool                   `json:"stream,omitempty"`
 	SR                *SuperResolutionRequest `json:"sr,omitempty"`
 	User              string                  `json:"user,omitempty"`
+	Metadata          map[string]any          `json:"metadata,omitempty"`
 }
 
 type ImageTaskStatus string
@@ -181,16 +193,19 @@ type ImageTaskCreateRequest struct {
 	N               *int                 `json:"n,omitempty"`
 	Size            string               `json:"size,omitempty"`
 	AspectRatio     string               `json:"aspect_ratio,omitempty"`
+	Ratio           string               `json:"ratio,omitempty"`
 	Resolution      string               `json:"resolution,omitempty"`
+	Inference       *ImageInference      `json:"inference,omitempty"`
 	Quality         string               `json:"quality,omitempty"`
 	Seed            *int                 `json:"seed,omitempty"`
 	OutputFormat    string               `json:"output_format,omitempty"`
 	ResponseFormat  string               `json:"response_format,omitempty"`
 	Provider        *ImageTaskProvider   `json:"provider,omitempty"`
 	WebhookURL      string               `json:"webhook_url,omitempty"`
-	Metadata        map[string]any       `json:"metadata,omitempty"`
-	Priority        *int                 `json:"priority,omitempty"`
-	IdempotencyKey  string               `json:"idempotency_key,omitempty"`
+	// Customer attribution keys in metadata are consumed by the platform and are not forwarded upstream.
+	Metadata       map[string]any `json:"metadata,omitempty"`
+	Priority       *int           `json:"priority,omitempty"`
+	IdempotencyKey string         `json:"idempotency_key,omitempty"`
 }
 
 type ImageTaskArtifact struct {
@@ -233,21 +248,95 @@ type ImageTaskResponse struct {
 	Metadata    map[string]any      `json:"metadata,omitempty"`
 }
 
+type GeminiImageInlineData struct {
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"`
+}
+
+type GeminiImagePart struct {
+	Text       string                 `json:"text,omitempty"`
+	InlineData *GeminiImageInlineData `json:"inlineData,omitempty"`
+}
+
+type GeminiImageContent struct {
+	Role  string            `json:"role,omitempty"`
+	Parts []GeminiImagePart `json:"parts"`
+}
+
+type GeminiImageConfig struct {
+	AspectRatio string `json:"aspectRatio,omitempty"`
+	ImageSize   string `json:"imageSize,omitempty"`
+}
+
+type GeminiImageGenerationConfig struct {
+	ResponseModalities []string           `json:"responseModalities,omitempty"`
+	CandidateCount     *int               `json:"candidateCount,omitempty"`
+	ImageConfig        *GeminiImageConfig `json:"imageConfig,omitempty"`
+}
+
+type GeminiGenerateContentRequest struct {
+	Contents         []GeminiImageContent         `json:"contents"`
+	GenerationConfig *GeminiImageGenerationConfig `json:"generationConfig,omitempty"`
+	Metadata         map[string]any               `json:"metadata,omitempty"`
+}
+
+type GeminiImageSafetyRating struct {
+	Category    string `json:"category,omitempty"`
+	Probability string `json:"probability,omitempty"`
+	Blocked     *bool  `json:"blocked,omitempty"`
+}
+
+type GeminiImageCandidate struct {
+	Content       GeminiImageContent        `json:"content"`
+	FinishReason  string                    `json:"finishReason,omitempty"`
+	SafetyRatings []GeminiImageSafetyRating `json:"safetyRatings,omitempty"`
+}
+
+type GeminiModalityTokenCount struct {
+	Modality   string `json:"modality,omitempty"`
+	TokenCount *int   `json:"tokenCount,omitempty"`
+}
+
+type GeminiImageUsageMetadata struct {
+	PromptTokenCount        *int                       `json:"promptTokenCount,omitempty"`
+	CandidatesTokenCount    *int                       `json:"candidatesTokenCount,omitempty"`
+	TotalTokenCount         *int                       `json:"totalTokenCount,omitempty"`
+	CachedContentTokenCount *int                       `json:"cachedContentTokenCount,omitempty"`
+	ThoughtsTokenCount      *int                       `json:"thoughtsTokenCount,omitempty"`
+	PromptTokensDetails     []GeminiModalityTokenCount `json:"promptTokensDetails,omitempty"`
+	CandidatesTokensDetails []GeminiModalityTokenCount `json:"candidatesTokensDetails,omitempty"`
+}
+
+type GeminiImagePromptFeedback struct {
+	BlockReason   string                    `json:"blockReason,omitempty"`
+	SafetyRatings []GeminiImageSafetyRating `json:"safetyRatings,omitempty"`
+}
+
+type GeminiGenerateContentResponse struct {
+	Candidates     []GeminiImageCandidate     `json:"candidates"`
+	ModelVersion   string                     `json:"modelVersion"`
+	ResponseID     string                     `json:"responseId,omitempty"`
+	UsageMetadata  *GeminiImageUsageMetadata  `json:"usageMetadata,omitempty"`
+	PromptFeedback *GeminiImagePromptFeedback `json:"promptFeedback,omitempty"`
+}
+
 type AudioSpeechRequest struct {
-	Model          string   `json:"model"`
-	Input          string   `json:"input"`
-	Voice          string   `json:"voice"`
-	ResponseFormat string   `json:"response_format,omitempty"`
-	Speed          *float64 `json:"speed,omitempty"`
+	Model          string         `json:"model"`
+	Input          string         `json:"input"`
+	Voice          string         `json:"voice"`
+	ResponseFormat string         `json:"response_format,omitempty"`
+	Speed          *float64       `json:"speed,omitempty"`
+	Metadata       map[string]any `json:"metadata,omitempty"`
 }
 
 type AudioTranscriptionRequest struct {
-	Model          string   `json:"model"`
-	FileURL        string   `json:"file_url,omitempty"`
-	Language       string   `json:"language,omitempty"`
-	Prompt         string   `json:"prompt,omitempty"`
-	ResponseFormat string   `json:"response_format,omitempty"`
-	Temperature    *float64 `json:"temperature,omitempty"`
+	Model          string         `json:"model"`
+	FileURL        string         `json:"file_url,omitempty"`
+	Language       string         `json:"language,omitempty"`
+	Prompt         string         `json:"prompt,omitempty"`
+	ResponseFormat string         `json:"response_format,omitempty"`
+	Temperature    *float64       `json:"temperature,omitempty"`
+	Metadata       map[string]any `json:"metadata,omitempty"`
 }
 
 // SeedAudioReference describes one audio or image reference accepted by SeedAudio.
@@ -333,6 +422,7 @@ type GenerationRequest struct {
 	SR              *SuperResolutionRequest `json:"sr,omitempty"`
 	Seed            *int                    `json:"seed,omitempty"`
 	Size            string                  `json:"size,omitempty"`
+	Metadata        map[string]any          `json:"metadata,omitempty"`
 }
 
 type VideoGenerationResponse struct {
@@ -368,14 +458,15 @@ const (
 )
 
 type TaskCreateRequest struct {
-	Type           TaskType       `json:"type"`
-	Model          string         `json:"model"`
-	Capability     string         `json:"capability,omitempty"`
-	Input          map[string]any `json:"input"`
-	Options        map[string]any `json:"options,omitempty"`
-	ResponseMode   map[string]any `json:"response_mode,omitempty"`
-	Routing        map[string]any `json:"routing,omitempty"`
-	WebhookURL     string         `json:"webhook_url,omitempty"`
+	Type         TaskType       `json:"type"`
+	Model        string         `json:"model"`
+	Capability   string         `json:"capability,omitempty"`
+	Input        map[string]any `json:"input"`
+	Options      map[string]any `json:"options,omitempty"`
+	ResponseMode map[string]any `json:"response_mode,omitempty"`
+	Routing      map[string]any `json:"routing,omitempty"`
+	WebhookURL   string         `json:"webhook_url,omitempty"`
+	// Customer attribution keys in metadata are consumed by the platform and are not forwarded upstream.
 	Metadata       map[string]any `json:"metadata,omitempty"`
 	Priority       *int           `json:"priority,omitempty"`
 	IdempotencyKey string         `json:"idempotency_key,omitempty"`

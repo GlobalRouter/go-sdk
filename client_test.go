@@ -88,6 +88,151 @@ func TestChatCreateSendsBearerJSONAndDecodesResponse(t *testing.T) {
 	}
 }
 
+func TestStrongRequestTypesSerializeCustomerMetadata(t *testing.T) {
+	tests := []struct {
+		name  string
+		value any
+	}{
+		{name: "chat", value: ChatRequest{Model: "m", Metadata: customerMetadata()}},
+		{name: "embeddings", value: EmbeddingsRequest{Model: "m", Input: "x", Metadata: customerMetadata()}},
+		{name: "image", value: ImageGenerationRequest{Model: "m", Prompt: "x", Metadata: customerMetadata()}},
+		{
+			name: "gemini",
+			value: GeminiGenerateContentRequest{
+				Contents: []GeminiImageContent{},
+				Metadata: customerMetadata(),
+			},
+		},
+		{
+			name: "speech",
+			value: AudioSpeechRequest{
+				Model: "m", Input: "x", Voice: "voice", Metadata: customerMetadata(),
+			},
+		},
+		{
+			name: "transcription",
+			value: AudioTranscriptionRequest{
+				Model: "m", FileURL: "https://example.test/a.mp3", Metadata: customerMetadata(),
+			},
+		},
+		{name: "generation", value: GenerationRequest{Model: "m", Prompt: "x", Metadata: customerMetadata()}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			body, err := json.Marshal(test.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded map[string]any
+			if err := json.Unmarshal(body, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			metadata, ok := decoded["metadata"].(map[string]any)
+			if !ok {
+				t.Fatalf("metadata = %#v", decoded["metadata"])
+			}
+			if metadata["customer_user"] != "customer-user" || metadata["customer_team"] != "customer-team" {
+				t.Fatalf("metadata = %#v", metadata)
+			}
+		})
+	}
+}
+
+func TestChatCreateSendsCustomerAttributionHeaders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-Customer-User"); got != "customer-user" {
+			t.Fatalf("customer user header = %q", got)
+		}
+		if got := r.Header.Get("X-Customer-Team"); got != "customer-team" {
+			t.Fatalf("customer team header = %q", got)
+		}
+		writeJSON(t, w, ChatResponse{
+			ID:      "chatcmpl_headers",
+			Model:   "m",
+			Choices: []ChatChoice{},
+		})
+	}))
+	defer server.Close()
+
+	client := New(
+		WithBaseURL(server.URL),
+		WithRetryConfig(RetryConfig{MaxRetries: 0}),
+	)
+	_, err := client.Chat.Create(
+		context.Background(),
+		ChatRequest{Model: "m"},
+		WithHeader("X-Customer-User", "customer-user"),
+		WithHeader("X-Customer-Team", "customer-team"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChatCreatePreservesCustomerUserID(t *testing.T) {
+	tests := []struct {
+		name string
+		id   any
+		want any
+	}{
+		{name: "omitted"},
+		{name: "integer", id: int64(9007199254740993), want: json.Number("9007199254740993")},
+		{name: "string", id: " 00123 ", want: " 00123 "},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			metadata := customerMetadata()
+			metadata["project_id"] = "project_1"
+			if test.id != nil {
+				metadata["customer_user_id"] = test.id
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/chat/completions" {
+					t.Errorf("path = %s", r.URL.Path)
+				}
+				var body map[string]any
+				decoder := json.NewDecoder(r.Body)
+				decoder.UseNumber()
+				if err := decoder.Decode(&body); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				got, ok := body["metadata"].(map[string]any)
+				if !ok {
+					t.Errorf("metadata = %#v", body["metadata"])
+				}
+				id, present := got["customer_user_id"]
+				if id != test.want || present != (test.id != nil) {
+					t.Errorf("customer_user_id = %#v (present=%v), want %#v", id, present, test.want)
+				}
+				if got["customer_user"] != "customer-user" || got["customer_team"] != "customer-team" ||
+					got["project_id"] != "project_1" || body["user"] != "legacy-user" {
+					t.Errorf("body = %#v", body)
+				}
+				writeJSON(t, w, ChatResponse{ID: "chatcmpl_attribution", Model: "m"})
+			}))
+			defer server.Close()
+
+			client := New(WithBaseURL(server.URL), WithRetryConfig(RetryConfig{MaxRetries: 0}))
+			_, err := client.Chat.Create(context.Background(), ChatRequest{
+				Model: "m", User: "legacy-user", Metadata: metadata,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func customerMetadata() map[string]any {
+	return map[string]any{
+		"customer_user": "customer-user",
+		"customer_team": "customer-team",
+	}
+}
+
 func TestChatCreateDecodesBodyAfterHeadersFlush(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -664,6 +809,123 @@ func TestVideosGenerateSendsDocsRequestShape(t *testing.T) {
 	}, WithIdempotencyKey("idem_video_1"))
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestImageRequestsExposeRatioInferenceAndResponseFormat(t *testing.T) {
+	body, err := json.Marshal(ImageGenerationRequest{
+		Model:          "gemini-nano-banana-2.1",
+		Prompt:         "A lighthouse at sunset",
+		Ratio:          "16:9",
+		Inference:      &ImageInference{Model: "fallback-model", Quality: "high", Size: "2K"},
+		ResponseFormat: "url",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["ratio"] != "16:9" {
+		t.Fatalf("ratio = %#v", payload["ratio"])
+	}
+	if payload["response_format"] != "url" {
+		t.Fatalf("response_format = %#v", payload["response_format"])
+	}
+	inference, ok := payload["inference"].(map[string]any)
+	if !ok {
+		t.Fatalf("inference = %#v", payload["inference"])
+	}
+	if inference["model"] != "fallback-model" || inference["quality"] != "high" || inference["size"] != "2K" {
+		t.Fatalf("inference = %#v", inference)
+	}
+}
+
+func TestImagesGenerateContentUsesEncodedPathAndTypedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Fatalf("method = %s, want POST", r.Method)
+		}
+		if got := r.URL.EscapedPath(); got != "/v1beta/models/team%2Fgemini%20image:generateContent" {
+			t.Fatalf("escaped path = %q", got)
+		}
+
+		var request GeminiGenerateContentRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatal(err)
+		}
+		if len(request.Contents) != 1 || len(request.Contents[0].Parts) != 1 {
+			t.Fatalf("request contents = %#v", request.Contents)
+		}
+		if request.Contents[0].Parts[0].Text != "A lighthouse at sunset" {
+			t.Fatalf("prompt = %q", request.Contents[0].Parts[0].Text)
+		}
+		if request.GenerationConfig == nil || request.GenerationConfig.ImageConfig == nil {
+			t.Fatalf("generation config = %#v", request.GenerationConfig)
+		}
+		if request.GenerationConfig.ImageConfig.AspectRatio != "16:9" {
+			t.Fatalf("aspect ratio = %q", request.GenerationConfig.ImageConfig.AspectRatio)
+		}
+
+		writeJSON(t, w, GeminiGenerateContentResponse{
+			Candidates: []GeminiImageCandidate{{
+				Content: GeminiImageContent{
+					Role: "model",
+					Parts: []GeminiImagePart{
+						{Text: "Generated image"},
+						{InlineData: &GeminiImageInlineData{MimeType: "image/png", Data: "iVBORw0KGgo="}},
+					},
+				},
+				FinishReason: "STOP",
+			}},
+			ModelVersion: "gemini-nano-banana-2.1",
+			ResponseID:   "response_1",
+			UsageMetadata: &GeminiImageUsageMetadata{
+				PromptTokenCount:     Int(12),
+				CandidatesTokenCount: Int(1024),
+				TotalTokenCount:      Int(1036),
+				ThoughtsTokenCount:   Int(0),
+			},
+		})
+	}))
+	defer server.Close()
+
+	client := New(WithBaseURL(server.URL), WithRetryConfig(RetryConfig{MaxRetries: 0}))
+	response, err := client.Images.GenerateContent(
+		context.Background(),
+		" team/gemini image ",
+		GeminiGenerateContentRequest{
+			Contents: []GeminiImageContent{{
+				Role:  "user",
+				Parts: []GeminiImagePart{{Text: "A lighthouse at sunset"}},
+			}},
+			GenerationConfig: &GeminiImageGenerationConfig{
+				ResponseModalities: []string{"TEXT", "IMAGE"},
+				ImageConfig:        &GeminiImageConfig{AspectRatio: "16:9", ImageSize: "2K"},
+			},
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if response.ModelVersion != "gemini-nano-banana-2.1" {
+		t.Fatalf("model version = %q", response.ModelVersion)
+	}
+	if response.Candidates[0].FinishReason != "STOP" {
+		t.Fatalf("finish reason = %q", response.Candidates[0].FinishReason)
+	}
+	inlineData := response.Candidates[0].Content.Parts[1].InlineData
+	if inlineData == nil || inlineData.MimeType != "image/png" {
+		t.Fatalf("inline data = %#v", inlineData)
+	}
+	if response.UsageMetadata == nil || response.UsageMetadata.TotalTokenCount == nil {
+		t.Fatalf("usage metadata = %#v", response.UsageMetadata)
+	}
+	if got := *response.UsageMetadata.TotalTokenCount; got != 1036 {
+		t.Fatalf("total tokens = %d", got)
 	}
 }
 
