@@ -63,8 +63,11 @@ func requestBody() globalrouter.ChatRequest {
 		}},
 		Stream: false,
 		Metadata: map[string]any{
-			"customer_user": "张三",
-			"customer_team": "供应链团队",
+			// JSON 整数或字符串（如 "0012345"）；SDK 原样透传给 GlobalRouter。
+			// 三个归因字段由服务端剥离，不发送给 Provider；旧 user/team 规则不变。
+			"customer_user_id": int64(12345),
+			"customer_user":    "张三",
+			"customer_team":    "供应链团队",
 		},
 	}
 }

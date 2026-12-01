@@ -170,6 +170,62 @@ func TestChatCreateSendsCustomerAttributionHeaders(t *testing.T) {
 	}
 }
 
+func TestChatCreatePreservesCustomerUserID(t *testing.T) {
+	tests := []struct {
+		name string
+		id   any
+		want any
+	}{
+		{name: "omitted"},
+		{name: "integer", id: int64(9007199254740993), want: json.Number("9007199254740993")},
+		{name: "string", id: " 00123 ", want: " 00123 "},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			metadata := customerMetadata()
+			metadata["project_id"] = "project_1"
+			if test.id != nil {
+				metadata["customer_user_id"] = test.id
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/chat/completions" {
+					t.Errorf("path = %s", r.URL.Path)
+				}
+				var body map[string]any
+				decoder := json.NewDecoder(r.Body)
+				decoder.UseNumber()
+				if err := decoder.Decode(&body); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				got, ok := body["metadata"].(map[string]any)
+				if !ok {
+					t.Errorf("metadata = %#v", body["metadata"])
+				}
+				id, present := got["customer_user_id"]
+				if id != test.want || present != (test.id != nil) {
+					t.Errorf("customer_user_id = %#v (present=%v), want %#v", id, present, test.want)
+				}
+				if got["customer_user"] != "customer-user" || got["customer_team"] != "customer-team" ||
+					got["project_id"] != "project_1" || body["user"] != "legacy-user" {
+					t.Errorf("body = %#v", body)
+				}
+				writeJSON(t, w, ChatResponse{ID: "chatcmpl_attribution", Model: "m"})
+			}))
+			defer server.Close()
+
+			client := New(WithBaseURL(server.URL), WithRetryConfig(RetryConfig{MaxRetries: 0}))
+			_, err := client.Chat.Create(context.Background(), ChatRequest{
+				Model: "m", User: "legacy-user", Metadata: metadata,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func customerMetadata() map[string]any {
 	return map[string]any{
 		"customer_user": "customer-user",
