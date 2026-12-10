@@ -55,7 +55,7 @@ func main() {
 }
 
 func requestBody() globalrouter.ChatRequest {
-	return globalrouter.ChatRequest{
+	request := globalrouter.ChatRequest{
 		Model: "qwen3-32b",
 		Messages: []globalrouter.Message{{
 			Role:    globalrouter.RoleUser,
@@ -70,6 +70,12 @@ func requestBody() globalrouter.ChatRequest {
 			"customer_team":    "供应链团队",
 		},
 	}
+	if routingStrategy := os.Getenv("GLOBALROUTER_ROUTING_STRATEGY"); routingStrategy != "" {
+		request.Router = map[string]any{
+			"routing_strategy": routingStrategy,
+		}
+	}
+	return request
 }
 
 type captureClient struct {

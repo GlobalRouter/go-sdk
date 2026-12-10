@@ -40,7 +40,10 @@ type ChatRequest struct {
 	Stop           any              `json:"stop,omitempty"`
 	User           string           `json:"user,omitempty"`
 	Metadata       map[string]any   `json:"metadata,omitempty"`
-	Router         map[string]any   `json:"_router,omitempty"`
+	// Router is serialized as _router. Set routing_strategy to a dynamic channel
+	// code configured for the request model; request-body values take precedence
+	// over routing strategy headers.
+	Router map[string]any `json:"_router,omitempty"`
 }
 
 type ChoiceDelta struct {

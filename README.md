@@ -46,6 +46,29 @@ func main() {
 }
 ```
 
+## Dynamic channel strategy
+
+`ChatRequest.Router` is serialized as the platform `_router` object. Set
+`routing_strategy` to a dynamic channel code configured for the request model:
+
+```go
+res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
+	Model: "openai/gpt-4o-mini",
+	Messages: []globalrouter.Message{{
+		Role:    globalrouter.RoleUser,
+		Content: "Use the configured channel.",
+	}},
+	Router: map[string]any{
+		"routing_strategy": os.Getenv("GLOBALROUTER_ROUTING_STRATEGY"),
+	},
+})
+```
+
+- The code comes from an administrator-configured channel for the current model and is matched exactly after trimming surrounding whitespace.
+- Request-body routing values take precedence over `X-Routing-Strategy` and `X-GlobalRouter-Routing-Strategy` headers.
+- When no strategy is supplied, GlobalRouter uses the model's first active channel configuration. A valid code is ignored when the model has no channel configuration records.
+- The API key `routing_strategy` field is historical and is no longer used as a request default.
+
 ## Streaming
 
 ```go
