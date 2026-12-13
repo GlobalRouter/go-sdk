@@ -65,9 +65,9 @@ res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
 ```
 
 - The code comes from an administrator-configured channel for the current model and is matched exactly after trimming surrounding whitespace.
-- Request-body routing values take precedence over `X-Routing-Strategy` and `X-GlobalRouter-Routing-Strategy` headers.
-- When no strategy is supplied, GlobalRouter uses the model's first active channel configuration. A valid code is ignored when the model has no channel configuration records.
-- The API key `routing_strategy` field is historical and is no longer used as a request default.
+- Source precedence is `X-Routing-Strategy` > `X-GlobalRouter-Routing-Strategy` > request body > API key > empty.
+- When no source supplies a strategy, GlobalRouter uses the model's first active strategy ordered by `(priority, id)`. A model without dynamic strategies uses the fixed low-price compatibility branch.
+- The API key `routing_strategy` field is a request default and can select any strategy code in the dictionary.
 
 ## Streaming
 

@@ -41,8 +41,8 @@ type ChatRequest struct {
 	User           string           `json:"user,omitempty"`
 	Metadata       map[string]any   `json:"metadata,omitempty"`
 	// Router is serialized as _router. Set routing_strategy to a dynamic channel
-	// code configured for the request model; request-body values take precedence
-	// over routing strategy headers.
+	// code configured for the request model; routing strategy headers take
+	// precedence over request-body values.
 	Router map[string]any `json:"_router,omitempty"`
 }
 
