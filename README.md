@@ -67,7 +67,8 @@ res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
 - The code comes from an administrator-configured channel for the current model and is matched exactly after trimming surrounding whitespace.
 - Source precedence is `X-Routing-Strategy` > `X-GlobalRouter-Routing-Strategy` > request body > API key > empty.
 - When no source supplies a strategy, GlobalRouter uses the model's first active strategy ordered by `(priority, id)`. A model without dynamic strategies uses the fixed low-price compatibility branch.
-- The API key `routing_strategy` field is a request default and can select any strategy code in the dictionary.
+- The API key `routing_strategy` field is a request default and can select any strategy code visible to the tenant.
+- Strategy tenant visibility is configured centrally. An invisible code behaves like an unknown code, is omitted from API key strategy options, and cannot be saved as an API key default.
 
 ## Streaming
 
