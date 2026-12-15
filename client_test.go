@@ -791,6 +791,9 @@ func TestVideosGenerateSendsDocsRequestShape(t *testing.T) {
 		if body.AspectRatio != "16:9" || body.Resolution != "720p" || body.Duration == nil || *body.Duration != 5 {
 			t.Fatalf("video shape = %#v", body)
 		}
+		if body.Watermark == nil || *body.Watermark {
+			t.Fatalf("watermark = %#v", body.Watermark)
+		}
 
 		writeJSON(t, w, VideoGenerationResponse{ID: "job_123", PollingURL: "/api/v1/videos/job_123", Status: "pending"})
 	}))
@@ -803,6 +806,7 @@ func TestVideosGenerateSendsDocsRequestShape(t *testing.T) {
 		AspectRatio: "16:9",
 		Duration:    Int(5),
 		Resolution:  "720p",
+		Watermark:   Bool(false),
 		Provider: &ProviderSelection{
 			ProviderID: "doubao",
 		},
