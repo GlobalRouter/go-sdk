@@ -425,6 +425,7 @@ type GenerationRequest struct {
 	SR              *SuperResolutionRequest `json:"sr,omitempty"`
 	Seed            *int                    `json:"seed,omitempty"`
 	Size            string                  `json:"size,omitempty"`
+	Watermark       *bool                   `json:"watermark,omitempty"`
 	Metadata        map[string]any          `json:"metadata,omitempty"`
 }
 

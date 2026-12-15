@@ -63,6 +63,7 @@ func requestBody() globalrouter.GenerationRequest {
 		Resolution:    "720p",
 		SR:            &globalrouter.SuperResolutionRequest{Resolution: "1080p"},
 		Seed:          globalrouter.Int(12345),
+		Watermark:     globalrouter.Bool(false),
 		GenerateAudio: globalrouter.Bool(true),
 		CallbackURL:   "https://example.com/webhooks/video",
 		FrameImages: []globalrouter.VideoFrameImage{{
