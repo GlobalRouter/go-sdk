@@ -17,6 +17,21 @@ type APIError struct {
 	Response   *http.Response
 }
 
+func apiErrorCode(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var number json.Number
+	if json.Unmarshal(raw, &number) == nil {
+		return number.String()
+	}
+	return ""
+}
+
 func (e *APIError) Error() string {
 	if e == nil {
 		return "<nil>"
@@ -39,28 +54,44 @@ func parseAPIError(res *http.Response) *APIError {
 	}
 	var envelope struct {
 		Error struct {
-			Code      string `json:"code"`
-			Message   string `json:"message"`
-			Type      string `json:"type"`
-			RequestID string `json:"request_id"`
+			Code      json.RawMessage `json:"code"`
+			Message   string          `json:"message"`
+			Type      string          `json:"type"`
+			RequestID string          `json:"request_id"`
+			Metadata  struct {
+				Type       string `json:"type"`
+				ErrorType  string `json:"error_type"`
+				RouterCode string `json:"router_code"`
+				RequestID  string `json:"request_id"`
+			} `json:"metadata"`
 		} `json:"error"`
 	}
 	parsedEnvelope := false
 	if json.Unmarshal(raw, &envelope) == nil {
-		if envelope.Error.Code != "" {
-			errOut.Code = envelope.Error.Code
+		if envelope.Error.Metadata.RouterCode != "" {
+			errOut.Code = envelope.Error.Metadata.RouterCode
+			parsedEnvelope = true
+		} else if code := apiErrorCode(envelope.Error.Code); code != "" {
+			errOut.Code = code
 			parsedEnvelope = true
 		}
 		if envelope.Error.Message != "" {
 			errOut.Message = envelope.Error.Message
 			parsedEnvelope = true
 		}
-		if envelope.Error.Type != "" {
-			errOut.Type = envelope.Error.Type
+		if errorType := firstNonEmpty(
+			envelope.Error.Metadata.Type,
+			envelope.Error.Metadata.ErrorType,
+			envelope.Error.Type,
+		); errorType != "" {
+			errOut.Type = errorType
 			parsedEnvelope = true
 		}
-		if envelope.Error.RequestID != "" {
-			errOut.RequestID = envelope.Error.RequestID
+		if requestID := firstNonEmpty(
+			envelope.Error.Metadata.RequestID,
+			envelope.Error.RequestID,
+		); requestID != "" {
+			errOut.RequestID = requestID
 			parsedEnvelope = true
 		}
 	}
@@ -68,4 +99,13 @@ func parseAPIError(res *http.Response) *APIError {
 		errOut.Message = string(raw)
 	}
 	return errOut
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }

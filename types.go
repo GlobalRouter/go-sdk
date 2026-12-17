@@ -439,6 +439,16 @@ type VideoGenerationResponse struct {
 	Usage        map[string]any `json:"usage,omitempty"`
 }
 
+type VideoPriceEstimateRequest struct {
+	Model      string `json:"model"`
+	Resolution string `json:"resolution"`
+}
+
+type VideoPriceEstimateResponse struct {
+	EstimatedUnitPrice string `json:"estimated_unit_price"`
+	BillingUnit        string `json:"billing_unit"`
+}
+
 type TaskType string
 
 const (
