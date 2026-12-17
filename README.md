@@ -65,10 +65,12 @@ res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
 ```
 
 - The code comes from an administrator-configured channel for the current model and is matched exactly after trimming surrounding whitespace.
-- Source precedence is `X-Routing-Strategy` > `X-GlobalRouter-Routing-Strategy` > request body > API key > empty.
-- When no source supplies a strategy, GlobalRouter uses the model's first active strategy ordered by `(priority, id)`. A model without dynamic strategies uses the fixed low-price compatibility branch.
-- The API key `routing_strategy` field is a request default and can select any strategy code visible to the tenant.
+- Source precedence is `X-Routing-Strategy` > `X-GlobalRouter-Routing-Strategy` > request body > API key. Once a source supplies a code, an invalid or unavailable value is returned immediately without trying a lower-priority source.
+- When every explicit source is missing, GlobalRouter first uses the current tenant's `tenant_default` strategy. Without one, it uses the legacy low-price compatibility path and does not auto-select another active model strategy.
+- The API key `routing_strategy` field is a request-level strategy source and can select any strategy code visible to the tenant.
 - Strategy tenant visibility is configured centrally. An invisible code behaves like an unknown code, is omitted from API key strategy options, and cannot be saved as an API key default.
+- Every selected code must exist and be visible. If the definition exists but the current model has no configuration for it, only `price` and `quality` use their fixed compatibility paths; a custom `default` returns `ROUTER_STRATEGY_UNAVAILABLE`.
+- Deleting a strategy removes all of its model configurations but preserves API key codes. Creating a new strategy with the same code later makes old keys resolve through the new strategy after visibility, model configuration, and relation checks; old model configurations are not restored.
 
 ## Streaming
 

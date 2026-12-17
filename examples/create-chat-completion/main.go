@@ -71,6 +71,7 @@ func requestBody() globalrouter.ChatRequest {
 		},
 	}
 	if routingStrategy := os.Getenv("GLOBALROUTER_ROUTING_STRATEGY"); routingStrategy != "" {
+		// An explicit code must exist and be visible. Otherwise the server resolves the API key strategy and tenant default.
 		request.Router = map[string]any{
 			"routing_strategy": routingStrategy,
 		}
