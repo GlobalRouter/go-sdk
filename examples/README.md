@@ -17,6 +17,7 @@ go run ./examples/create-image-task
 go run ./examples/generate-gemini-image
 go run ./examples/create-video
 go run ./examples/create-seed-audio
+go run ./examples/estimate-video-price
 ```
 
 ## Files
@@ -27,6 +28,12 @@ go run ./examples/create-seed-audio
 - `generate-gemini-image/` -> `POST /v1beta/models/{model}:generateContent`, via `client.Images.GenerateContent(...)`.
 - `create-video/` -> `POST /api/v1/videos`, via `client.Videos.Generate(...)`.
 - `create-seed-audio/` -> `POST /doubao/api/v3/tts/create`, via `client.Audio.CreateSeedAudio(...)`.
+- `estimate-video-price/` -> `POST /api/v1/videos/price-estimate`, via `client.Videos.EstimatePrice(...)`.
+
+视频预估示例从 `GLOBALROUTER_API_KEY`、`GLOBALROUTER_VIDEO_MODEL` 和
+`GLOBALROUTER_VIDEO_RESOLUTION` 读取输入，可选通过
+`GLOBALROUTER_ROUTING_STRATEGY` 设置 `X-Routing-Strategy`。金额保持字符串，
+单位固定为 `second`。该请求不创建任务、不调用供应商，也不锁定后续生成价格。
 
 SeedAudio provider selection is server-side: the SDK sends only the
 GlobalRouter Bearer key and official request fields, while GlobalRouter routes
