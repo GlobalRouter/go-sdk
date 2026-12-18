@@ -75,12 +75,6 @@ func requestBody() globalrouter.GenerationRequest {
 			"type":      "image_url",
 			"image_url": map[string]any{"url": "https://example.com/assets/reference.png"},
 		}},
-		Provider: &globalrouter.ProviderSelection{
-			ProviderID: "doubao",
-			Options: map[string]map[string]any{
-				"doubao": {"some_provider_option": "value"},
-			},
-		},
 	}
 }
 

@@ -66,16 +66,7 @@ func requestBody() globalrouter.ImageTaskCreateRequest {
 			Type:     "image_url",
 			ImageURL: map[string]any{"url": "https://example.com/reference.png"},
 		}},
-		Size: "1024x1024",
-		Provider: &globalrouter.ProviderSelection{
-			ProviderID: "doubao_gr",
-			Options: map[string]map[string]any{
-				"doubao_gr": {
-					"watermark":    false,
-					"force_single": false,
-				},
-			},
-		},
+		Size:     "1024x1024",
 		Metadata: map[string]any{"client_request_id": "client-001"},
 	}
 }

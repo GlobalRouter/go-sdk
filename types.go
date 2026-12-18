@@ -27,7 +27,7 @@ type Message struct {
 
 type ChatRequest struct {
 	Model          string           `json:"model"`
-	Provider       string           `json:"provider,omitempty"`
+	Provider       string           `json:"provider,omitempty"` // Deprecated: ignored by the server; retained for compatibility.
 	Messages       []Message        `json:"messages,omitempty"`
 	Temperature    *float64         `json:"temperature,omitempty"`
 	TopP           *float64         `json:"top_p,omitempty"`
@@ -40,9 +40,9 @@ type ChatRequest struct {
 	Stop           any              `json:"stop,omitempty"`
 	User           string           `json:"user,omitempty"`
 	Metadata       map[string]any   `json:"metadata,omitempty"`
-	// Router is serialized as _router. Set routing_strategy to a dynamic channel
-	// code configured for the request model; routing strategy headers take
-	// precedence over request-body values.
+	// Router is serialized as _router. Set routing_strategy to submit a dynamic
+	// strategy code configured for the request model. The server resolves the
+	// actual provider; routing strategy headers take precedence over body values.
 	Router map[string]any `json:"_router,omitempty"`
 }
 
@@ -128,6 +128,8 @@ type SuperResolutionRequest struct {
 	Resolution string `json:"resolution,omitempty"`
 }
 
+// ProviderSelection is a deprecated request compatibility shape. The server
+// ignores the entire value, including Options.
 type ProviderSelection struct {
 	ProviderID string                    `json:"provider_id,omitempty"`
 	Options    map[string]map[string]any `json:"options,omitempty"`
@@ -149,7 +151,7 @@ type ImageGenerationRequest struct {
 	N                 *int                    `json:"n,omitempty"`
 	OutputCompression *int                    `json:"output_compression,omitempty"`
 	OutputFormat      string                  `json:"output_format,omitempty"`
-	Provider          *ProviderSelection      `json:"provider,omitempty"`
+	Provider          *ProviderSelection      `json:"provider,omitempty"` // Deprecated: ignored by the server; retained for compatibility.
 	Quality           string                  `json:"quality,omitempty"`
 	Ratio             string                  `json:"ratio,omitempty"`
 	Resolution        string                  `json:"resolution,omitempty"`
@@ -181,6 +183,7 @@ type ImageTaskReference struct {
 	ImageURL map[string]any `json:"image_url"`
 }
 
+// ImageTaskProvider is a deprecated compatibility alias; the server ignores it.
 type ImageTaskProvider = ProviderSelection
 
 type VideoFrameImage struct {
@@ -203,7 +206,7 @@ type ImageTaskCreateRequest struct {
 	Seed            *int                 `json:"seed,omitempty"`
 	OutputFormat    string               `json:"output_format,omitempty"`
 	ResponseFormat  string               `json:"response_format,omitempty"`
-	Provider        *ImageTaskProvider   `json:"provider,omitempty"`
+	Provider        *ImageTaskProvider   `json:"provider,omitempty"` // Deprecated: ignored by the server; retained for compatibility.
 	WebhookURL      string               `json:"webhook_url,omitempty"`
 	// Customer attribution keys in metadata are consumed by the platform and are not forwarded upstream.
 	Metadata       map[string]any `json:"metadata,omitempty"`
@@ -420,7 +423,7 @@ type GenerationRequest struct {
 	FrameImages     []VideoFrameImage       `json:"frame_images,omitempty"`
 	GenerateAudio   *bool                   `json:"generate_audio,omitempty"`
 	InputReferences []map[string]any        `json:"input_references,omitempty"`
-	Provider        *ProviderSelection      `json:"provider,omitempty"`
+	Provider        *ProviderSelection      `json:"provider,omitempty"` // Deprecated: ignored by the server; retained for compatibility.
 	Resolution      string                  `json:"resolution,omitempty"`
 	SR              *SuperResolutionRequest `json:"sr,omitempty"`
 	Seed            *int                    `json:"seed,omitempty"`
@@ -478,7 +481,7 @@ type TaskCreateRequest struct {
 	Input        map[string]any `json:"input"`
 	Options      map[string]any `json:"options,omitempty"`
 	ResponseMode map[string]any `json:"response_mode,omitempty"`
-	Routing      map[string]any `json:"routing,omitempty"`
+	Routing      map[string]any `json:"routing,omitempty"` // Client-supplied provider controls are ignored.
 	WebhookURL   string         `json:"webhook_url,omitempty"`
 	// Customer attribution keys in metadata are consumed by the platform and are not forwarded upstream.
 	Metadata       map[string]any `json:"metadata,omitempty"`

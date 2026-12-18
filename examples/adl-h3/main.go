@@ -21,10 +21,6 @@ func requestBody() globalrouter.GenerationRequest {
 		Model: "MiniMax-H3", Prompt: "黄昏海边，镜头缓缓推进",
 		Duration: globalrouter.Int(3), Resolution: "768p", AspectRatio: "16:9",
 		GenerateAudio: globalrouter.Bool(true),
-		Provider: &globalrouter.ProviderSelection{
-			ProviderID: "adl",
-			Options:    map[string]map[string]any{"adl": {"workflow_id": "minimax_h3_lightx2v_no_pic"}},
-		},
 	}
 }
 

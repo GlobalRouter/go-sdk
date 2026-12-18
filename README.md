@@ -49,7 +49,9 @@ func main() {
 ## Dynamic channel strategy
 
 `ChatRequest.Router` is serialized as the platform `_router` object. Set
-`routing_strategy` to a dynamic channel code configured for the request model:
+`routing_strategy` to submit a dynamic strategy code configured for the request
+model. The SDK does not choose a provider; GlobalRouter applies server-side
+policy and fallback to resolve the actual channel:
 
 ```go
 res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
@@ -71,6 +73,23 @@ res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
 - Strategy tenant visibility is configured centrally. An invisible code behaves like an unknown code, is omitted from API key strategy options, and cannot be saved as an API key default.
 - Every selected code must exist and be visible. If the definition exists but the current model has no configuration for it, every code (including `price`, `quality`, and a custom `default`) uses the legacy low-price compatibility path, whether selected by a header, request body, API key, or tenant default. Lower-priority strategies and other strategies' relations or multipliers are not used. For example, the request above still uses the legacy low-price path when the environment variable names a visible strategy configured only for video models.
 - Deleting a strategy removes all of its model configurations but preserves API key codes. Creating a new strategy with the same code later makes old keys resolve through the new strategy after visibility, model configuration, and relation checks; old model configurations are not restored.
+
+## Provider Request Compatibility
+
+Legacy request fields such as `ChatRequest.Provider`, `ProviderSelection`, and
+`ListModelsOptions.Provider` remain constructible for source compatibility.
+GlobalRouter ignores request Provider values, the complete `provider.options`
+object, and the model-list Provider filter. The SDK does not select a provider
+or move options to another field. Configure models and routing policy on the
+server; the actual channel follows server policy and its existing fallback.
+Response Provider fields continue to report the actual provider recorded by
+GlobalRouter and are not deprecated.
+
+When retrying a task created across an SDK/server version change, its stored
+request fingerprint may not match the request after Provider fields are ignored.
+The server preserves the existing `409 TASK_IDEMPOTENCY_CONFLICT` or ADL-specific
+conflict; the SDK does not change the key or retry automatically. Query the
+original task before making another paid request.
 
 ## Streaming
 

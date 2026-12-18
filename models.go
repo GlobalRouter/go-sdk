@@ -11,8 +11,9 @@ type ModelsResource struct {
 }
 
 type ListModelsOptions struct {
-	Modality      string
-	Capability    string
+	Modality   string
+	Capability string
+	// Provider is retained for source compatibility; GlobalRouter ignores this filter.
 	Provider      string
 	AvailableOnly *bool
 }
