@@ -13,11 +13,8 @@ func main() {
 	apiKey := os.Getenv("GLOBALROUTER_API_KEY")
 	model := os.Getenv("GLOBALROUTER_VIDEO_MODEL")
 	resolution := os.Getenv("GLOBALROUTER_VIDEO_RESOLUTION")
-	if apiKey == "" || model == "" || resolution == "" {
-		log.Fatal(
-			"set GLOBALROUTER_API_KEY, GLOBALROUTER_VIDEO_MODEL, and " +
-				"GLOBALROUTER_VIDEO_RESOLUTION",
-		)
+	if apiKey == "" {
+		log.Fatal("set GLOBALROUTER_API_KEY")
 	}
 
 	client := globalrouter.New(globalrouter.WithAPIKey(apiKey))
@@ -39,9 +36,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf(
-		"estimated_unit_price=%s billing_unit=%s\n",
-		estimate.EstimatedUnitPrice,
-		estimate.BillingUnit,
-	)
+	for _, price := range estimate.Data {
+		fmt.Printf("model=%s resolution=%s unit_price=%s estimated_unit_price=%s billing_unit=%s\n",
+			price.Model, price.Resolution, price.UnitPrice, price.EstimatedUnitPrice, price.BillingUnit)
+	}
 }

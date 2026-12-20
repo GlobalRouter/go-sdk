@@ -443,13 +443,20 @@ type VideoGenerationResponse struct {
 }
 
 type VideoPriceEstimateRequest struct {
-	Model      string `json:"model"`
-	Resolution string `json:"resolution"`
+	Model      string `json:"model,omitempty"`
+	Resolution string `json:"resolution,omitempty"`
+}
+
+type VideoPriceEstimate struct {
+	Model              string `json:"model"`
+	Resolution         string `json:"resolution"`
+	UnitPrice          string `json:"unit_price"`
+	EstimatedUnitPrice string `json:"estimated_unit_price"`
+	BillingUnit        string `json:"billing_unit"`
 }
 
 type VideoPriceEstimateResponse struct {
-	EstimatedUnitPrice string `json:"estimated_unit_price"`
-	BillingUnit        string `json:"billing_unit"`
+	Data []VideoPriceEstimate `json:"data"`
 }
 
 type TaskType string

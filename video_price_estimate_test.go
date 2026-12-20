@@ -23,16 +23,16 @@ func TestVideoEstimatePricePreservesStringAndStrategyHeader(t *testing.T) {
 		if got := r.Header.Get("X-Routing-Strategy"); got != "premium" {
 			t.Fatalf("routing strategy = %q", got)
 		}
-		var body VideoPriceEstimateRequest
+		var body map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if body.Model != "video-model" || body.Resolution != "1080p" {
+		if len(body) != 1 || body["model"] != "video-model" {
 			t.Fatalf("body = %#v", body)
 		}
-		writeJSON(t, w, VideoPriceEstimateResponse{
-			EstimatedUnitPrice: "0.24000000",
-			BillingUnit:        "second",
+		writeJSON(t, w, map[string]any{"data": []map[string]string{
+			{"model": "video-model", "resolution": "1080p", "unit_price": "0.48000000", "estimated_unit_price": "0.24000000", "billing_unit": "second"},
+		},
 		})
 	}))
 	defer server.Close()
@@ -44,13 +44,14 @@ func TestVideoEstimatePricePreservesStringAndStrategyHeader(t *testing.T) {
 	)
 	result, err := client.Videos.EstimatePrice(
 		context.Background(),
-		VideoPriceEstimateRequest{Model: "video-model", Resolution: "1080p"},
+		VideoPriceEstimateRequest{Model: "video-model"},
 		WithHeader("X-Routing-Strategy", "premium"),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.EstimatedUnitPrice != "0.24000000" || result.BillingUnit != "second" {
+	if len(result.Data) != 1 || result.Data[0].EstimatedUnitPrice != "0.24000000" ||
+		result.Data[0].UnitPrice != "0.48000000" || result.Data[0].BillingUnit != "second" {
 		t.Fatalf("result = %#v", result)
 	}
 }
