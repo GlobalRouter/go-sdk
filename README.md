@@ -78,15 +78,16 @@ res, err := client.Chat.Create(ctx, globalrouter.ChatRequest{
 
 Legacy request fields such as `ChatRequest.Provider`, `ProviderSelection`, and
 `ListModelsOptions.Provider` remain constructible for source compatibility.
-GlobalRouter ignores request Provider values, the complete `provider.options`
-object, and the model-list Provider filter. The SDK does not select a provider
-or move options to another field. Configure models and routing policy on the
-server; the actual channel follows server policy and its existing fallback.
+GlobalRouter ignores string Provider request values. Object Provider selections
+remain active, including `provider.provider_id` and `provider.options`, and the
+model-list Provider filter remains active. The SDK passes these fields through
+without moving options to another field. Configure models and routing policy on
+the server; the actual channel follows server policy and its existing fallback.
 Response Provider fields continue to report the actual provider recorded by
 GlobalRouter and are not deprecated.
 
 When retrying a task created across an SDK/server version change, its stored
-request fingerprint may not match the request after Provider fields are ignored.
+request fingerprint may not match the request after legacy string Provider fields are ignored.
 The server preserves the existing `409 TASK_IDEMPOTENCY_CONFLICT` or ADL-specific
 conflict; the SDK does not change the key or retry automatically. Query the
 original task before making another paid request.
