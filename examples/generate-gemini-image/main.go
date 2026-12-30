@@ -23,7 +23,12 @@ func main() {
 			opts = append(opts, globalrouter.WithBaseURL(baseURL))
 		}
 		client := globalrouter.New(opts...)
-		response, err := client.Images.GenerateContent(ctx, model, requestBody())
+		response, err := client.Images.GenerateContent(
+			ctx,
+			model,
+			requestBody(),
+			globalrouter.WithIdempotencyKey("client-gemini-image-001"),
+		)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -38,7 +43,12 @@ func main() {
 		globalrouter.WithClient(capture),
 		globalrouter.WithRetryConfig(globalrouter.RetryConfig{MaxRetries: 0}),
 	)
-	response, err := client.Images.GenerateContent(ctx, model, requestBody())
+	response, err := client.Images.GenerateContent(
+		ctx,
+		model,
+		requestBody(),
+		globalrouter.WithIdempotencyKey("client-gemini-image-001"),
+	)
 	if err != nil {
 		log.Fatal(err)
 	}

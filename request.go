@@ -3,6 +3,8 @@ package globalrouter
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +14,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+)
+
+const (
+	defaultClientTimeout = 60 * time.Second
+	imageSyncReadTimeout = 210 * time.Second
 )
 
 type RetryConfig struct {
@@ -76,6 +83,30 @@ func WithRequestRetries(retry RetryConfig) RequestOption {
 		normalized := retry.withDefaults()
 		config.retry = &normalized
 	}
+}
+
+func newIdempotencyKey() string {
+	var buffer [16]byte
+	if _, err := rand.Read(buffer[:]); err != nil {
+		return fmt.Sprintf("gr_%d", time.Now().UnixNano())
+	}
+	return "gr_" + hex.EncodeToString(buffer[:])
+}
+
+func imageRequestDefaults(client *Client, opts []RequestOption, syncCall bool) []RequestOption {
+	config := requestConfig{}
+	for _, opt := range opts {
+		opt(&config)
+	}
+	prepend := make([]RequestOption, 0, 3)
+	if syncCall && config.timeout == nil && client.timeout == defaultClientTimeout {
+		prepend = append(prepend, WithRequestTimeout(imageSyncReadTimeout))
+	}
+	prepend = append(prepend, WithRequestRetries(RetryConfig{MaxRetries: 0}))
+	if !hasIdempotencyKeyHeader(config.headers) {
+		prepend = append(prepend, WithIdempotencyKey(newIdempotencyKey()))
+	}
+	return append(prepend, opts...)
 }
 
 func (c *Client) doJSON(

@@ -13,6 +13,7 @@ type APIError struct {
 	Message    string
 	Type       string
 	RequestID  string
+	Metadata   map[string]any
 	Body       string
 	Response   *http.Response
 }
@@ -58,18 +59,14 @@ func parseAPIError(res *http.Response) *APIError {
 			Message   string          `json:"message"`
 			Type      string          `json:"type"`
 			RequestID string          `json:"request_id"`
-			Metadata  struct {
-				Type       string `json:"type"`
-				ErrorType  string `json:"error_type"`
-				RouterCode string `json:"router_code"`
-				RequestID  string `json:"request_id"`
-			} `json:"metadata"`
+			Metadata  map[string]any  `json:"metadata"`
 		} `json:"error"`
 	}
 	parsedEnvelope := false
 	if json.Unmarshal(raw, &envelope) == nil {
-		if envelope.Error.Metadata.RouterCode != "" {
-			errOut.Code = envelope.Error.Metadata.RouterCode
+		errOut.Metadata = envelope.Error.Metadata
+		if routerCode := metadataString(errOut.Metadata, "router_code"); routerCode != "" {
+			errOut.Code = routerCode
 			parsedEnvelope = true
 		} else if code := apiErrorCode(envelope.Error.Code); code != "" {
 			errOut.Code = code
@@ -80,15 +77,15 @@ func parseAPIError(res *http.Response) *APIError {
 			parsedEnvelope = true
 		}
 		if errorType := firstNonEmpty(
-			envelope.Error.Metadata.Type,
-			envelope.Error.Metadata.ErrorType,
+			metadataString(errOut.Metadata, "type"),
+			metadataString(errOut.Metadata, "error_type"),
 			envelope.Error.Type,
 		); errorType != "" {
 			errOut.Type = errorType
 			parsedEnvelope = true
 		}
 		if requestID := firstNonEmpty(
-			envelope.Error.Metadata.RequestID,
+			metadataString(errOut.Metadata, "request_id"),
 			envelope.Error.RequestID,
 		); requestID != "" {
 			errOut.RequestID = requestID
@@ -99,6 +96,17 @@ func parseAPIError(res *http.Response) *APIError {
 		errOut.Message = string(raw)
 	}
 	return errOut
+}
+
+func metadataString(metadata map[string]any, key string) string {
+	value, ok := metadata[key]
+	if !ok || value == nil {
+		return ""
+	}
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return ""
 }
 
 func firstNonEmpty(values ...string) string {

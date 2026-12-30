@@ -11,6 +11,7 @@ type ImagesResource struct {
 
 func (r *ImagesResource) Generate(ctx context.Context, request ImageGenerationRequest, opts ...RequestOption) (map[string]any, error) {
 	var out map[string]any
+	opts = imageRequestDefaults(r.client, opts, true)
 	if err := r.client.doJSON(ctx, http.MethodPost, "/api/v1/images", nil, request, &out, opts...); err != nil {
 		return nil, err
 	}
@@ -22,6 +23,7 @@ func (r *ImagesResource) CreateTask(ctx context.Context, request ImageTaskCreate
 		opts = append([]RequestOption{WithIdempotencyKey(request.IdempotencyKey)}, opts...)
 		request.IdempotencyKey = ""
 	}
+	opts = imageRequestDefaults(r.client, opts, false)
 	var out ImageTaskResponse
 	if err := r.client.doJSON(ctx, http.MethodPost, "/api/v1/image-tasks", nil, request, &out, opts...); err != nil {
 		return nil, err
@@ -45,6 +47,7 @@ func (r *ImagesResource) GenerateContent(
 ) (*GeminiGenerateContentResponse, error) {
 	var out GeminiGenerateContentResponse
 	path := "/v1beta/models/" + cleanPathValue(model) + ":generateContent"
+	opts = imageRequestDefaults(r.client, opts, true)
 	if err := r.client.doJSON(ctx, http.MethodPost, path, nil, request, &out, opts...); err != nil {
 		return nil, err
 	}
