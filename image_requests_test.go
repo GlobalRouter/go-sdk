@@ -7,7 +7,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httptrace"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -82,6 +85,60 @@ func TestImagesGenerateSendsOneIdempotencyHeaderAndDefaultSyncTimeout(t *testing
 	}
 	if remaining < 209*time.Second || remaining > 211*time.Second {
 		t.Fatalf("sync timeout remaining = %s, want about 210s", remaining)
+	}
+}
+
+func TestImageSubmissionOnReusedConnectionLostBeforeResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts []RequestOption
+		want int32
+	}{
+		{name: "single submission by default", want: 1},
+		{name: "one explicit retry", opts: []RequestOption{WithRequestRetries(RetryConfig{MaxRetries: 1, MinDelay: time.Millisecond})}, want: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var submissions atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					io.WriteString(w, "{}")
+					return
+				}
+				// Accept the complete POST, then drop the connection before any response.
+				if _, err := io.Copy(io.Discard, r.Body); err != nil {
+					t.Error(err)
+					return
+				}
+				submissions.Add(1)
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				conn.Close()
+			}))
+			defer server.Close()
+
+			client := New(WithBaseURL(server.URL), WithAPIKey("gr_test"), WithTimeout(5*time.Second))
+			if _, err := client.Images.GetTask(context.Background(), "warmup"); err != nil {
+				t.Fatal(err)
+			}
+			var reused atomic.Bool
+			ctx := httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{
+				GotConn: func(info httptrace.GotConnInfo) {
+					if info.Reused {
+						reused.Store(true)
+					}
+				},
+			})
+			_, err := client.Images.Generate(ctx, ImageGenerationRequest{Model: "m", Prompt: "cat"}, tc.opts...)
+			if err == nil || !reused.Load() {
+				t.Fatalf("expected a failed POST on a reused connection, got err=%v reused=%t", err, reused.Load())
+			}
+			if got := submissions.Load(); got != tc.want {
+				t.Fatalf("server received %d submissions, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

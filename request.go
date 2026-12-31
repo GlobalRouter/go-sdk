@@ -44,9 +44,10 @@ func (r RetryConfig) withDefaults() RetryConfig {
 }
 
 type requestConfig struct {
-	headers map[string]string
-	timeout *time.Duration
-	retry   *RetryConfig
+	headers                map[string]string
+	timeout                *time.Duration
+	retry                  *RetryConfig
+	disableTransportReplay bool
 }
 
 type RequestOption func(*requestConfig)
@@ -98,11 +99,14 @@ func imageRequestDefaults(client *Client, opts []RequestOption, syncCall bool) [
 	for _, opt := range opts {
 		opt(&config)
 	}
-	prepend := make([]RequestOption, 0, 3)
+	prepend := make([]RequestOption, 0, 4)
 	if syncCall && config.timeout == nil && client.timeout == defaultClientTimeout {
 		prepend = append(prepend, WithRequestTimeout(imageSyncReadTimeout))
 	}
-	prepend = append(prepend, WithRequestRetries(RetryConfig{MaxRetries: 0}))
+	prepend = append(prepend,
+		WithRequestRetries(RetryConfig{MaxRetries: 0}),
+		func(c *requestConfig) { c.disableTransportReplay = true },
+	)
 	if !hasIdempotencyKeyHeader(config.headers) {
 		prepend = append(prepend, WithIdempotencyKey(newIdempotencyKey()))
 	}
@@ -213,6 +217,11 @@ func (c *Client) do(
 		if err != nil {
 			cancelRequest()
 			return nil, err
+		}
+		if config.disableTransportReplay {
+			// Idempotency-Key makes a rewindable POST replayable by net/http.
+			// Only this loop may retry an image submission, using a fresh request.
+			req.GetBody = nil
 		}
 		res, err := c.client.Do(req)
 		if err != nil {
